@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Energy Anomaly &amp; Efficiency Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1c2430; --mute:#667085; --line:#e4e7ec; --blue:#0072B2; --red:#C0392B; --amber:#B7791F; --green:#1E7B4F; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); display:flex; min-height:100vh; }
+  #side { width:200px; flex-shrink:0; background:#fff; border-right:1px solid var(--line); padding:14px 10px; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; overflow-y:auto; transition:width .15s; z-index:30; }
+  #side.collapsed { width:64px; }
+  .brand { display:flex; align-items:center; gap:8px; padding:2px 6px 14px; }
+  .logo { width:30px; height:30px; flex-shrink:0; border-radius:8px; background:#e6f1fb; color:#0c447c; display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .bt { font-size:13px; font-weight:600; line-height:1.2; } .bs { font-size:11px; color:var(--mute); }
+  .grp { font-size:11px; color:#98a2b3; padding:12px 8px 4px; }
+  .item { display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; color:var(--mute); font-size:13px; cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .item i { font-size:18px; flex-shrink:0; }
+  .item:hover { background:#f0f2f6; }
+  .item.on { background:#e6f1fb; color:#0c447c; font-weight:600; }
+  .badge2 { margin-left:auto; background:#fcebeb; color:#a32d2d; font-size:11px; padding:1px 7px; border-radius:10px; font-weight:600; }
+  .spacer { flex:1; }
+  #collapse { border-top:1px solid var(--line); border-radius:0; margin-top:10px; padding-top:12px; }
+  #side.collapsed .lbl, #side.collapsed .grp, #side.collapsed .badge2 { display:none; }
+  #side.collapsed .item { justify-content:center; } #side.collapsed .brand { justify-content:center; }
+  #backdrop { display:none; position:fixed; inset:0; background:rgba(16,24,40,.45); z-index:25; }
+  #burger { display:none; background:#fff; border:1px solid #cfd5df; border-radius:8px; padding:6px 10px; font-size:18px; cursor:pointer; margin-bottom:10px; }
+  main { flex:1; min-width:0; max-width:1280px; padding:18px 24px 60px; }
+  .pagehead h1 { margin:0; font-size:20px; font-weight:600; } .pagehead p { margin:2px 0 14px; color:var(--mute); font-size:13px; }
+  @media (max-width:800px) {
+    #side { position:fixed; left:-230px; top:0; height:100vh; width:210px !important; transition:left .2s; }
+    #side.open { left:0; } #side.open ~ #backdrop { display:block; }
+    #burger { display:inline-block; } #side.collapsed .lbl, #side.collapsed .grp, #side.collapsed .badge2 { display:revert; }
+    #collapse { display:none; } main { padding:14px 14px 60px; }
+  }
+  .tab { display:none; } .tab.on { display:block; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+  .kpi, .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .kpi .v { font-size:24px; font-weight:650; } .kpi .l { color:var(--mute); font-size:12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media(max-width:900px){ .grid2{grid-template-columns:1fr;} }
+  .card h3 { margin:0 0 4px; font-size:15px; } .card .sub { color:var(--mute); font-size:12px; margin-bottom:10px; }
+  .chartbox { position:relative; height:320px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  select, input, textarea, button.btn { font:inherit; padding:6px 10px; border:1px solid #cfd5df; border-radius:6px; background:#fff; }
+  button.btn { cursor:pointer; background:var(--blue); color:#fff; border-color:var(--blue); }
+  button.btn.sec { background:#fff; color:var(--ink); border-color:#cfd5df; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; background:#f0f2f6; padding:7px 10px; position:sticky; top:0; white-space:nowrap; }
+  td { padding:6px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#eef5fb; }
+  .scroll { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .badge { padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; color:#fff; }
+  .High { background:var(--red); } .Medium { background:var(--amber); } .Low { background:#667085; }
+  .findings li { margin:6px 0; } textarea { width:100%; height:90px; font-family:ui-monospace,Consolas,monospace; }
+  #drawer { position:fixed; inset:0; background:rgba(16,24,40,.45); display:none; z-index:40; }
+  #drawer .panel { position:absolute; right:0; top:0; bottom:0; width:min(780px,100%); background:#fff; padding:20px 24px; overflow:auto; }
+  .err { color:var(--red); } .muted { color:var(--mute); } a { color:var(--blue); }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--mute); margin:6px 0; flex-wrap:wrap; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><div class="logo"><i class="ti ti-bolt"></i></div><div class="lbl"><div class="bt">Campus Energy</div><div class="bs">Facilities team</div></div></div>
+  <div class="grp">Analysis</div>
+  <a class="item on" data-t="overview" title="Building comparison"><i class="ti ti-chart-bar"></i><span class="lbl">Building comparison</span></a>
+  <a class="item" data-t="explorer" title="Time-series explorer"><i class="ti ti-chart-line"></i><span class="lbl">Time-series explorer</span></a>
+  <div class="grp">Investigation</div>
+  <a class="item" data-t="anomalies" title="Anomaly review"><i class="ti ti-alert-triangle"></i><span class="lbl">Anomaly review</span><span class="badge2" id="evBadge">0</span></a>
+  <a class="item" data-t="inspection" title="Inspection list"><i class="ti ti-list-check"></i><span class="lbl">Inspection list</span></a>
+  <div class="grp">Data</div>
+  <a class="item" data-t="quality" title="Data quality"><i class="ti ti-database"></i><span class="lbl">Data quality</span></a>
+  <a class="item" data-t="sql" title="Query data (SQL)"><i class="ti ti-terminal-2"></i><span class="lbl">Query data (SQL)</span></a>
+  <div class="spacer"></div>
+  <a class="item" id="collapse" title="Collapse menu"><i class="ti ti-layout-sidebar-left-collapse"></i><span class="lbl">Collapse menu</span></a>
+</aside>
+<div id="backdrop"></div>
+<main>
+  <button id="burger" aria-label="Open menu"><i class="ti ti-menu-2"></i></button>
+  <div class="pagehead"><h1 id="pageTitle">Building comparison</h1><p>1 Sep to 30 Sep 2026 &middot; 6 buildings &middot; unusual consumption flagged for the facilities team</p></div>
+  <div class="kpis" id="kpis"></div>
+
+  <!-- ============ OVERVIEW ============ -->
+  <section class="tab on" id="t-overview">
+    <div class="grid2">
+      <div class="card">
+        <h3>Compare buildings</h3>
+        <div class="row"><label>Measure <select id="metric"></select></label></div>
+        <div class="chartbox"><canvas id="cBar"></canvas></div>
+        <div class="sub" id="metricHelp" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h3>Typical weekday load profile (kW)</h3>
+        <div class="sub">Average by hour of day, anomalies excluded. A building that stays high at night has a high base load.</div>
+        <div class="chartbox"><canvas id="cProf"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Interpretation of findings</h3>
+      <ul class="findings" id="findings"></ul>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Summary measures by building</h3>
+      <div class="scroll"><table id="tSummary"></table></div>
+      <div class="row" style="margin-top:10px">
+        <a href="/download/building_comparison.csv">Download building comparison CSV</a>
+        <a href="/download/cleaned_hourly_timeseries.csv">Download cleaned time series CSV</a>
+        <a href="/download/findings.md">Download findings</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXPLORER ============ -->
+  <section class="tab" id="t-explorer">
+    <div class="card">
+      <div class="row">
+        <label>Building <select id="exB"></select></label>
+        <label>From <input type="date" id="exS" value="2026-09-01"></label>
+        <label>To <input type="date" id="exE" value="2026-09-30"></label>
+        <button class="btn" id="exGo">Update</button>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:#0072B2"></i>Actual kWh</span>
+        <span><i class="sw" style="background:#98a2b3"></i>Expected kWh (model)</span>
+        <span><i class="sw" style="background:#C0392B"></i>Flagged high</span>
+        <span><i class="sw" style="background:#E69F00"></i>Flagged low</span>
+      </div>
+      <div class="chartbox" style="height:380px"><canvas id="cTs"></canvas></div>
+      <div class="sub" style="margin-top:8px">Hover for supporting values. Gaps in the line are hours with no usable reading (longer than 3 h).</div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Anomalies for this building</h3>
+      <div class="scroll"><table id="tExEv"></table></div>
+    </div>
+  </section>
+
+  <!-- ============ ANOMALIES ============ -->
+  <section class="tab" id="t-anomalies">
+    <div class="card">
+      <h3>Anomaly review report</h3>
+      <div class="sub">Click any row to inspect supporting records: hourly data, raw meter rows, maintenance events, equipment.</div>
+      <div class="scroll" style="max-height:600px"><table id="tAnom"></table></div>
+      <div class="row" style="margin-top:10px"><a href="/download/anomaly_review_report.csv">Download anomaly review report CSV</a></div>
+    </div>
+  </section>
+
+  <!-- ============ INSPECTION ============ -->
+  <section class="tab" id="t-inspection">
+    <div class="card">
+      <h3>Prioritised inspection list</h3>
+      <div class="sub">Score = 60% energy wasted, 20% severity (peak z-score), 20% share of hours outside scheduled use. Sudden drops are weighted down (they are meter checks, not waste).</div>
+      <div class="scroll" style="max-height:600px"><table id="tIns"></table></div>
+      <div class="row" style="margin-top:10px"><a href="/download/prioritized_inspection_list.csv">Download inspection list CSV</a></div>
+    </div>
+  </section>
+
+  <!-- ============ QUALITY ============ -->
+  <section class="tab" id="t-quality">
+    <div class="card">
+      <h3>Data problems found and corrected</h3>
+      <div class="sub">Duplicates were removed (conflicting values averaged), negative and unparsable readings dropped, 15-min and 60-min meters converted to kW and averaged per hour, gaps up to 3 h interpolated.</div>
+      <div class="scroll"><table id="tQ"></table></div>
+    </div>
+  </section>
+
+  <!-- ============ SQL ============ -->
+  <section class="tab" id="t-sql">
+    <div class="card">
+      <h3>Query the processed database</h3>
+      <div class="sub">Tables: buildings, hourly, raw_readings, anomaly_events, inspection_list, building_summary, equipment, maintenance_events, room_schedule, data_quality. Read-only, SELECT only.</div>
+      <textarea id="sql">SELECT building_id, ROUND(SUM(kwh)) AS total_kwh, ROUND(AVG(temp_c),1) AS avg_temp
+FROM hourly WHERE missing = 0
+GROUP BY building_id ORDER BY total_kwh DESC</textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="sqlGo">Run query</button>
+        <span id="sqlMsg" class="muted"></span>
+      </div>
+      <div class="scroll"><table id="tSql"></table></div>
+    </div>
+  </section>
+</main>
+
+<div id="drawer"><div class="panel" id="panel"></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const COLORS = ["#0072B2","#E69F00","#009E73","#CC79A7","#56B4E9","#D55E00"];
+const charts = {};
+const esc = v => v == null ? "" : String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "" : Number(n).toLocaleString("en-IN", {maximumFractionDigits: 2});
+const get = u => fetch(u).then(r => r.json());
+let BUILDINGS = [], NAMES = {};
+
+function table(el, rows, cols, onclick) {
+  if (!rows.length) { el.innerHTML = "<tr><td class='muted'>No rows</td></tr>"; return; }
+  el.innerHTML = "<thead><tr>" + cols.map(c => `<th>${c.l}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map((r, i) => `<tr class="${onclick ? "click" : ""}" data-i="${i}">` +
+      cols.map(c => `<td>${c.h ? c.h(r) : esc(c.f ? c.f(r[c.k]) : r[c.k])}</td>`).join("") + "</tr>").join("") + "</tbody>";
+  if (onclick) el.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => onclick(rows[tr.dataset.i]));
+}
+function draw(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($("#" + id), cfg); }
+const badge = p => `<span class="badge ${p}">${p}</span>`;
+
+/* ---------- sidebar navigation ---------- */
+const TITLES = {overview: "Building comparison", explorer: "Time-series explorer", anomalies: "Anomaly review",
+  inspection: "Inspection list", quality: "Data quality", sql: "Query data (SQL)"};
+function show(t) {
+  document.querySelectorAll("#side .item[data-t]").forEach(a => a.classList.toggle("on", a.dataset.t === t));
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", s.id === "t-" + t));
+  $("#pageTitle").textContent = TITLES[t];
+  $("#side").classList.remove("open");
+  if (t === "explorer") loadExplorer();
+}
+document.querySelectorAll("#side .item[data-t]").forEach(a => a.onclick = () => show(a.dataset.t));
+const side = $("#side");
+try { if (localStorage.getItem("sideCollapsed") === "1") side.classList.add("collapsed"); } catch (e) {}
+$("#collapse").onclick = () => {
+  side.classList.toggle("collapsed");
+  try { localStorage.setItem("sideCollapsed", side.classList.contains("collapsed") ? "1" : "0"); } catch (e) {}
+};
+$("#burger").onclick = () => side.classList.add("open");
+$("#backdrop").onclick = () => side.classList.remove("open");
+
+/* ---------- overview ---------- */
+const METRICS = {
+  eui_kwh_per_sqm: ["Energy use intensity (kWh/m\u00b2, 30 days)", "Total energy divided by floor area - the fairest size-adjusted comparison."],
+  kwh_per_occupant_hour: ["kWh per occupant-hour", "Energy per person present - high values mean energy is spent without people to benefit."],
+  base_load_kw: ["Base load (kW, 00:00-05:00 median)", "What the building draws when it should be nearly idle."],
+  load_factor: ["Load factor (average / peak)", "Closer to 1 = flat usage; low = spiky, peak-driven."],
+  night_day_ratio: ["Night / day load ratio", "Above ~0.7 on a non-residential building suggests systems left running."],
+  temp_sensitivity_kw_per_c: ["Weather sensitivity (kW per \u00b0C above 25)", "Cooling-driven load; high values point to HVAC efficiency opportunities."],
+  anomaly_excess_kwh: ["Flagged excess energy (kWh)", "Energy above the expected level during anomaly events."],
+  total_kwh: ["Total energy (kWh)", "Raw size of consumption (not size-adjusted)."]
+};
+async function loadOverview() {
+  const d = await get("/api/summary");
+  BUILDINGS = d.buildings; NAMES = Object.fromEntries(BUILDINGS.map(b => [b.building_id, b.name]));
+  const k = d.kpi;
+  $("#evBadge").textContent = k.events;
+  $("#kpis").innerHTML = [
+    [fmt(k.total_kwh), "Total energy (kWh)"], [k.events, "Anomaly events found"],
+    [fmt(k.excess_kwh), "Flagged excess (kWh)"], ["\u20b9" + fmt(k.cost_inr), "Estimated cost of excess"],
+    [k.high_priority, "High-priority inspections"]
+  ].map(x => `<div class="kpi"><div class="v">${x[0]}</div><div class="l">${x[1]}</div></div>`).join("");
+  $("#metric").innerHTML = Object.entries(METRICS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("");
+  $("#metric").onchange = drawBar; drawBar();
+  $("#findings").innerHTML = d.findings.split("\n").filter(l => l.startsWith("- ")).map(l =>
+    "<li>" + esc(l.slice(2)).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</li>").join("");
+  table($("#tSummary"), BUILDINGS, [
+    {k: "building_id", l: "ID"}, {k: "name", l: "Building"}, {k: "type", l: "Type"},
+    {k: "total_kwh", l: "Total kWh", f: fmt}, {k: "eui_kwh_per_sqm", l: "kWh/m\u00b2"},
+    {k: "kwh_per_occupant_hour", l: "kWh/occ-hr"}, {k: "base_load_kw", l: "Base kW"},
+    {k: "load_factor", l: "Load factor"}, {k: "night_day_ratio", l: "Night/day"},
+    {k: "temp_sensitivity_kw_per_c", l: "kW/\u00b0C"}, {k: "data_completeness_pct", l: "Complete %"},
+    {k: "anomaly_events", l: "Events"}, {k: "anomaly_excess_kwh", l: "Excess kWh", f: fmt}]);
+  $("#exB").innerHTML = BUILDINGS.map(b => `<option value="${b.building_id}">${esc(b.name)}</option>`).join("");
+  $("#exB").value = "B03";
+  const p = await get("/api/profiles");
+  draw("cProf", {type: "line", data: {labels: [...Array(24).keys()].map(h => h + ":00"),
+    datasets: Object.keys(p).sort().map((b, i) => ({label: NAMES[b], data: p[b], borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 2, pointRadius: 0, tension: .25}))},
+    options: {maintainAspectRatio: false, interaction: {mode: "index", intersect: false}, scales: {y: {title: {display: true, text: "kW"}}}, plugins: {legend: {position: "bottom"}}}});
+}
+function drawBar() {
+  const m = $("#metric").value, rows = [...BUILDINGS].sort((a, b) => b[m] - a[m]);
+  $("#metricHelp").textContent = METRICS[m][1];
+  draw("cBar", {type: "bar", data: {labels: rows.map(r => r.name), datasets: [{label: METRICS[m][0], data: rows.map(r => r[m]), backgroundColor: "#0072B2", borderRadius: 4}]},
+    options: {indexAxis: "y", maintainAspectRatio: false, plugins: {legend: {display: false}, title: {display: true, text: METRICS[m][0]}}, scales: {x: {beginAtZero: true}}}});
+}
+
+/* ---------- explorer ---------- */
+async function loadExplorer() {
+  const b = $("#exB").value, rows = await get(`/api/timeseries?building=${b}&start=${$("#exS").value}&end=${$("#exE").value}`);
+  const lab = rows.map(r => r.ts.slice(5, 16));
+  const pts = f => rows.map(r => r.flag === f ? r.kwh : null);
+  draw("cTs", {type: "line", data: {labels: lab, datasets: [
+    {label: "Actual kWh", data: rows.map(r => r.missing ? null : r.kwh), borderColor: "#0072B2", borderWidth: 1.5, pointRadius: 0, order: 3},
+    {label: "Expected kWh", data: rows.map(r => r.expected_kwh), borderColor: "#98a2b3", borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, order: 4},
+    {label: "Flagged high", data: pts("high"), showLine: false, pointRadius: 4, backgroundColor: "#C0392B", borderColor: "#fff", borderWidth: 1, order: 1},
+    {label: "Flagged low", data: pts("low"), showLine: false, pointRadius: 4, backgroundColor: "#E69F00", borderColor: "#fff", borderWidth: 1, order: 2}]},
+    options: {maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false},
+      plugins: {legend: {display: false}, tooltip: {callbacks: {afterBody: i => { const r = rows[i[0].dataIndex];
+        return [`Temp ${r.temp_c ?? "-"} \u00b0C | Occupancy ${r.occupancy_est} | Rooms scheduled ${r.scheduled_rooms}`, `z-score ${r.z.toFixed(1)}${r.imputed ? " | interpolated" : ""}`]; }}}},
+      scales: {x: {ticks: {maxTicksLimit: 12, maxRotation: 0}}, y: {title: {display: true, text: "kWh per hour"}}}}});
+  const ev = await get(`/api/anomalies?building=${b}`);
+  table($("#tExEv"), ev, evCols(false), r => openEvent(r.event_id));
+}
+
+/* ---------- anomalies / inspection ---------- */
+const evCols = (withB = true) => [
+  {k: "event_id", l: "#"}, ...(withB ? [{k: "building", l: "Building"}] : []),
+  {k: "start", l: "Start"}, {k: "end", l: "End"}, {k: "duration_h", l: "Hours"}, {k: "type", l: "Type"},
+  {k: "excess_kwh", l: "Excess kWh", f: fmt}, {k: "peak_ratio", l: "Peak vs expected (x)"}, {k: "peak_z", l: "Peak z"},
+  {k: "cost_inr", l: "Cost \u20b9", f: fmt}, {k: "related_maintenance", l: "Related maintenance"}];
+async function loadLists() {
+  table($("#tAnom"), await get("/api/anomalies"), evCols(true), r => openEvent(r.event_id));
+  table($("#tIns"), await get("/api/inspection"), [
+    {k: "rank", l: "Rank"}, {l: "Priority", h: r => badge(r.priority)}, {k: "building", l: "Building"}, {k: "type", l: "Issue"},
+    {k: "events", l: "Events"}, {k: "total_hours", l: "Hours"}, {k: "excess_kwh", l: "Excess kWh", f: fmt}, {k: "cost_inr", l: "Cost \u20b9", f: fmt},
+    {k: "priority_score", l: "Score"}, {k: "equipment_to_check", l: "Equipment to check"}, {k: "recommended_action", l: "Recommended action"},
+    {k: "maintenance", l: "Related maintenance"}]);
+  table($("#tQ"), await get("/api/quality"), [{k: "building_id", l: "ID"}, {k: "building", l: "Building"}, {k: "issue", l: "Issue", f: v => v.replace(/_/g, " ")}, {k: "rows", l: "Count"}]);
+}
+
+/* ---------- drill-down drawer ---------- */
+async function openEvent(id) {
+  const d = await get("/api/event/" + id), e = d.event;
+  $("#drawer").style.display = "block";
+  $("#panel").innerHTML = `
+    <div class="row"><h2 style="margin:0">Event #${e.event_id} - ${esc(e.building)}</h2><button class="btn sec" onclick="closeDrawer()" style="margin-left:auto">Close</button></div>
+    <p><b>${esc(e.type)}</b> from ${esc(e.start)} to ${esc(e.end)} (${e.duration_h} h) &middot; excess ${fmt(e.excess_kwh)} kWh &middot; peak ${e.peak_ratio}x expected &middot; \u20b9${fmt(e.cost_inr)}</p>
+    <div class="chartbox" style="height:260px"><canvas id="cEv"></canvas></div>
+    <h3>Maintenance events within \u00b13 days</h3>
+    <div class="scroll" style="max-height:160px"><table id="tM"></table></div>
+    <h3>Equipment in this building</h3>
+    <div class="scroll" style="max-height:200px"><table id="tE"></table></div>
+    <h3>Raw meter rows during the event (${d.raw.length})</h3>
+    <div class="scroll" style="max-height:240px"><table id="tR"></table></div>
+    <h3>Hourly records (\u00b112 h context)</h3>
+    <div class="scroll" style="max-height:260px"><table id="tH"></table></div>`;
+  const lab = d.hourly.map(r => r.ts.slice(5, 16));
+  draw("cEv", {type: "line", data: {labels: lab, datasets: [
+    {label: "Actual", data: d.hourly.map(r => r.kwh), borderColor: "#0072B2", borderWidth: 2, pointRadius: d.hourly.map(r => r.flag ? 4 : 0), pointBackgroundColor: d.hourly.map(r => r.flag === "low" ? "#E69F00" : "#C0392B")},
+    {label: "Expected", data: d.hourly.map(r => r.expected_kwh), borderColor: "#98a2b3", borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0}]},
+    options: {maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false}, plugins: {legend: {position: "bottom"}}, scales: {x: {ticks: {maxTicksLimit: 10, maxRotation: 0}}, y: {title: {display: true, text: "kWh per hour"}}}}});
+  table($("#tM"), d.maintenance, [{k: "date", l: "Date"}, {k: "event", l: "Event"}, {k: "type", l: "Type"}, {k: "notes", l: "Notes"}]);
+  table($("#tE"), d.equipment, [{k: "equipment", l: "Equipment"}, {k: "count", l: "Count"}, {k: "rated_kw_each", l: "kW each"}, {k: "total_kw", l: "Total kW"}]);
+  table($("#tR"), d.raw, [{k: "raw_row", l: "Raw row"}, {k: "timestamp", l: "Timestamp"}, {k: "kwh", l: "kWh (interval)"}, {k: "issue", l: "Cleaning result", f: v => v.replace(/_/g, " ")}]);
+  table($("#tH"), d.hourly, [{k: "ts", l: "Hour"}, {k: "kwh", l: "Actual"}, {k: "expected_kwh", l: "Expected"}, {k: "z", l: "z"}, {k: "flag", l: "Flag"}, {k: "temp_c", l: "\u00b0C"}, {k: "occupancy_est", l: "Occupancy"}, {k: "scheduled_rooms", l: "Rooms"}]);
+}
+function closeDrawer() { $("#drawer").style.display = "none"; }
+$("#drawer").onclick = e => { if (e.target.id === "drawer") closeDrawer(); };
+
+/* ---------- SQL ---------- */
+$("#sqlGo").onclick = async () => {
+  const r = await fetch("/api/query", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({sql: $("#sql").value})});
+  const d = await r.json();
+  if (d.error) { $("#sqlMsg").innerHTML = `<span class="err">${esc(d.error)}</span>`; return; }
+  $("#sqlMsg").textContent = d.rows.length + " rows (max 500)";
+  table($("#tSql"), d.rows, d.rows.length ? Object.keys(d.rows[0]).map(k => ({k, l: k})) : []);
+};
+
+$("#exGo").onclick = loadExplorer; $("#exB").onchange = loadExplorer;
+loadOverview().then(loadLists);
+</script>
+</body>
+</html>
